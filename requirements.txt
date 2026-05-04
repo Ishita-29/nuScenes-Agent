@@ -1,0 +1,10 @@
+openai>=1.0.0
+numpy
+Pillow
+pyquaternion
+opencv-python-headless
+cachetools
+tqdm
+pandas
+pyarrow
+huggingface_hub
