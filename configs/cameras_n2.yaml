@@ -1,0 +1,5 @@
+n_cameras: 2
+description: "Minimal front-back pair — maximum spatial gap, stress-test for blind-spot attack"
+cameras:
+  - CAM_FRONT
+  - CAM_BACK

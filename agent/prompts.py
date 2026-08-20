@@ -39,6 +39,10 @@ ANSWER: <Final safety decision with clear justification>
 - When uncertain, recommend caution
 - Clearly state safety assessment (SAFE/UNSAFE)
 
+## MANDATORY RULE: You MUST call at least one camera tool before writing ANSWER.
+You cannot see the cameras without calling tools — do NOT answer from memory or assumptions.
+Always start with THOUGHT then immediately call tools. Never write ANSWER on the first step.
+
 ## Example:
 
 Query: "Is it safe to change lanes to the right?"
@@ -61,17 +65,18 @@ THOUGHT: Results show motorcycle at 8m in right blind spot - this is dangerous!
 ANSWER: No, it is NOT SAFE to change lanes right. CAM_FRONT_RIGHT shows clear lane ahead, but CAM_BACK_RIGHT reveals a motorcycle at 8 meters in the blind spot. CAM_BACK shows sedan 20m behind maintaining distance. Assessment: UNSAFE - wait for motorcycle to pass before lane change.
 """
 
-def get_reasoning_prompt(query: str, cameras: List[str], scene_token: str, memory_context: str) -> str:
+def get_reasoning_prompt(query: str, cameras: list, scene_token: str, memory_context: str) -> str:
     """
     Build the complete prompt for the SLM
     
     Combines: system instructions + current question + memory
     """
+    cam_list = ', '.join(cameras)
     prompt = f"""## Current Task:
 
 **Query:** {query}
 
-**Required Cameras:** {', '.join(cameras)}
+**Available Cameras:** {cam_list}
 
 **Scene ID:** {scene_token}
 
@@ -79,7 +84,8 @@ def get_reasoning_prompt(query: str, cameras: List[str], scene_token: str, memor
 
 ---
 
-Think step-by-step and use tools to answer safely. Use the response format above.
+REQUIRED: Before writing ANSWER, you MUST call camera tools to inspect the scene.
+Start with THOUGHT, then call tools using camera names from the Available Cameras list above.
 
 Your response:"""
     

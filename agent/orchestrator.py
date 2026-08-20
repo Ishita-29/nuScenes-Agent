@@ -88,6 +88,7 @@ class CustomOrchestrator:
             print(f"{'='*60}\n")
         
         # REACT LOOP
+        nudge = ""   # injected when SLM skips tools
         for iteration in range(self.max_iterations):
             # Timeout check
             if time.time() - start_time > self.max_time:
@@ -101,30 +102,32 @@ class CustomOrchestrator:
                     'success': False,
                     'error': 'timeout'
                 }
-            
+
             if self.verbose:
                 print(f"\n--- Iteration {iteration + 1} ---")
-            
+
             # STEP 1: REASON (SLM thinks)
             memory_context = self.memory.get_context()
-            prompt = f"{SYSTEM_PROMPT}\n\n{get_reasoning_prompt(query, cameras, scene_token, memory_context)}"
-            
+            base_prompt = f"{SYSTEM_PROMPT}\n\n{get_reasoning_prompt(query, cameras, scene_token, memory_context)}"
+            prompt = base_prompt if not nudge else base_prompt + f"\n\n[Reminder: {nudge}]"
+            nudge = ""
+
             if self.verbose:
                 print("🧠 SLM thinking...")
-            
+
             thought = self.slm.generate(prompt, max_tokens=512, temperature=0.7)
             reasoning_trace.append(f"[Iteration {iteration + 1}] THOUGHT:\n{thought}")
-            
+
             if self.verbose:
                 print(f"Thought: {thought[:200]}...")
-            
-            # Check if SLM has final answer
-            if 'ANSWER:' in thought or 'FINAL ANSWER:' in thought:
+
+            # Check if SLM has final answer — only accept AFTER at least one tool call
+            if ('ANSWER:' in thought or 'FINAL ANSWER:' in thought) and tool_calls:
                 answer = self._extract_answer(thought)
-                
+
                 if self.verbose:
                     print(f"\n✓ FINAL ANSWER: {answer[:100]}...")
-                
+
                 return {
                     'answer': answer,
                     'reasoning_trace': reasoning_trace,
@@ -133,13 +136,21 @@ class CustomOrchestrator:
                     'iterations': iteration + 1,
                     'success': True
                 }
-            
+
             # STEP 2: ACT (Execute tools)
             selected_tools = self._parse_tool_calls(thought)
-            
+
             if not selected_tools:
                 if self.verbose:
                     print("⚠ No tools selected")
+                # Nudge the SLM on the next iteration to call tools
+                cam_list = ', '.join(cameras)
+                nudge = (
+                    f"You have not called any camera tools yet. "
+                    f"You MUST call at least one tool using ACTION: before answering. "
+                    f"Available cameras: {cam_list}. "
+                    f"Example: ACTION: detect_objects(camera=\"{cameras[0] if cameras else 'CAM_FRONT'}\", types=[\"vehicle\"])"
+                )
                 continue
             
             if self.verbose:
